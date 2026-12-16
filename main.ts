@@ -26,6 +26,28 @@ try {
   process.exit(1);
 }
 
+// POSTS.json must be a plain object whose only key is "posts" —
+// an array at the top level, or stray extra keys, means the file
+// was written in the wrong shape and should fail loudly here
+// rather than scoring zero silently.
+if (
+  typeof parsed !== "object" ||
+  parsed === null ||
+  Array.isArray(parsed)
+) {
+  console.error("POSTS.json must be a JSON object like { \"posts\": [...] }.");
+  process.exit(1);
+}
+const topLevelKeys = Object.keys(parsed);
+if (topLevelKeys.length !== 1 || topLevelKeys[0] !== "posts") {
+  console.error(
+    `POSTS.json must contain only the "posts" key; found: ${
+      topLevelKeys.join(", ") || "(none)"
+    }.`,
+  );
+  process.exit(1);
+}
+
 const posts = (parsed as { posts?: unknown }).posts;
 if (!Array.isArray(posts) || posts.length < 1 || posts.length > 4) {
   console.error("POSTS.json must list between 1 and 4 post URLs.");
@@ -39,8 +61,19 @@ for (const post of posts) {
   }
 }
 
-if (new Set(posts).size !== posts.length) {
-  console.error("POSTS.json contains duplicate URLs.");
+// Duplicates would waste one of the four scoring slots, so name
+// the offending URL(s) explicitly instead of a generic message.
+const seenUrls = new Set<string>();
+const duplicateUrls: string[] = [];
+for (const post of posts as string[]) {
+  if (seenUrls.has(post)) duplicateUrls.push(post);
+  seenUrls.add(post);
+}
+if (duplicateUrls.length > 0) {
+  console.error(
+    `POSTS.json contains duplicate URL(s): ${[...new Set(duplicateUrls)].join(", ")}`,
+  );
+  console.error("Each quote-post must be listed exactly once.");
   process.exit(1);
 }
 
